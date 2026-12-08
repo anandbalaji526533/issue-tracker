@@ -21,4 +21,4 @@ class Issue(Base):
     project = relationship("Project", back_populates="issues")
     creator = relationship("User", back_populates="created_issues", foreign_keys=[created_by_id])
     assignee = relationship("User", back_populates="assigned_issues", foreign_keys=[assignee_id])
-    comments = relationship("Comment", back_populates="issue", order_by="Comment.created_at")
+    comments = relationship("Comment", back_populates="issue",order_by="Comment.created_at",cascade="all, delete-orphan")

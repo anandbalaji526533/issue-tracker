@@ -1,8 +1,7 @@
-
-import { useState } from 'react'
+import {useState} from 'react'
 import API from '../services/api'
 
-function Projects({ projects, onSelectProject, user, onProjectCreated }) {
+function Projects({projects, onSelectProject, user, onProjectCreated}) {
     const [showForm, setShowForm] = useState(false)
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
@@ -13,6 +12,22 @@ function Projects({ projects, onSelectProject, user, onProjectCreated }) {
     const [members, setMembers] = useState([])
     const [allUsers, setAllUsers] = useState([])
     const [selectedUserId, setSelectedUserId] = useState('')
+    const handleDeleteProject = async (project) => {
+        const confirmed = window.confirm(
+            `Are you sure you want to delete "${project.name}"?`
+        )
+
+        if (!confirmed) return
+
+        setError('')
+
+        try {
+            await API.delete(`/projects/${project.id}`)
+            await onProjectCreated()
+        } catch (err) {
+            setError(err.response?.data?.detail || 'Unable to delete project')
+        }
+    }
 
     const handleCreateProject = async (e) => {
         e.preventDefault()
@@ -120,6 +135,11 @@ function Projects({ projects, onSelectProject, user, onProjectCreated }) {
                 <h1>Projects</h1>
                 <p>View all projects available in your workspace.</p>
             </div>
+            {error && (
+                <p className="error-message">
+                    {error}
+                </p>
+            )}
 
             {user?.role === 'admin' && (
                 <button onClick={() => {
@@ -175,9 +195,18 @@ function Projects({ projects, onSelectProject, user, onProjectCreated }) {
                             </button>
 
                             {user?.role === 'admin' && (
-                                <button onClick={() => handleManageMembers(project)}>
-                                    Manage Members
-                                </button>
+                                <>
+                                    <button onClick={() => handleManageMembers(project)}>
+                                        Manage Members
+                                    </button>
+
+                                    <button
+                                        className="delete-project-btn"
+                                        onClick={() => handleDeleteProject(project)}
+                                    >
+                                        Delete Project
+                                    </button>
+                                </>
                             )}
                         </div>
                     </div>

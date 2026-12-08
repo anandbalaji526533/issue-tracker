@@ -3,6 +3,7 @@ import API from '../services/api'
 import './Dashboard.css'
 import Projects from './Projects'
 import Issues from './Issues'
+import UserManagement from './UserManagement'
 
 function Dashboard() {
     const [user, setUser] = useState(null)
@@ -10,9 +11,18 @@ function Dashboard() {
     const [issues, setIssues] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
-    const [activePage, setActivePage] = useState('dashboard')
     const [selectedProject, setSelectedProject] = useState(null)
+    const [activePage, setActivePage] = useState(() => {
+        const savedPage = sessionStorage.getItem('activePage')
+        return ['dashboard', 'projects', 'issues'].includes(savedPage)
+            ? savedPage
+            : 'dashboard'
+    })
     const [projectIssues, setProjectIssues] = useState([])
+    useEffect(() => {
+        sessionStorage.setItem('activePage', activePage)
+    }, [activePage])
+    const [projectMembers, setProjectMembers] = useState([])
     const fetchProjects = async () => {
         try {
             const response = await API.get('/projects/')
@@ -62,27 +72,26 @@ function Dashboard() {
     const handleSelectProject = async (project) => {
         setSelectedProject(project)
         setProjectIssues([])
+        setProjectMembers([])
+        setError('')
         setActivePage('project-details')
 
         try {
-            const token = localStorage.getItem('access_token')
+            const [projectResponse, issueResponse] = await Promise.all([
+                API.get(`/projects/${project.id}`),
+                API.get(`/issues/project/${project.id}`)
+            ])
 
-            const response = await API.get(
-                `/issues/project/${project.id}`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }
-            )
-
-            setProjectIssues(response.data)
+            setSelectedProject(projectResponse.data)
+            setProjectMembers(projectResponse.data.members || [])
+            setProjectIssues(issueResponse.data)
         } catch (err) {
-            setError(err.response?.data?.detail || 'Unable to load project issues')
+            setError(err.response?.data?.detail || 'Unable to load project details')
         }
     }
     const handleLogout = () => {
         localStorage.removeItem('access_token')
+        sessionStorage.removeItem('activePage')
         window.location.reload()
     }
 
@@ -117,6 +126,15 @@ function Dashboard() {
                     >
                         ☷ Issues
                     </button>
+
+                    {user?.role === 'admin' && (
+                        <button
+                            className={`nav-link ${activePage === 'users' ? 'active' : ''}`}
+                            onClick={() => setActivePage('users')}
+                        >
+                            ♙ User Management
+                        </button>
+                    )}
                 </nav>
 
                 <button className="logout-button" onClick={handleLogout}>
@@ -138,14 +156,43 @@ function Dashboard() {
 
                 {activePage === 'project-details' ? (
                     <div className="project-details-page">
-                        <button onClick={() => setActivePage('projects')}>
+                        <button
+                            className="back-to-projects-btn"
+                            onClick={() => setActivePage('projects')}
+                        >
                             ← Back to Projects
                         </button>
 
-                        <h1>{selectedProject?.name}</h1>
-                        <p>{selectedProject?.description}</p>
+                        <div className="project-details-heading">
+                            <h1>{selectedProject?.name}</h1>
+                            <p>{selectedProject?.description || 'No description available'}</p>
+                        </div>
 
-                        <h2>Project Issues</h2>
+                        <div className="project-members-card">
+                            <h2>Project Members</h2>
+
+                            {projectMembers.length === 0 ? (
+                                <p className="no-project-members">
+                                    No members found in this project.
+                                </p>
+                            ) : (
+                                <div className="project-members-list">
+                                    {projectMembers.map(member => (
+                                        <div className="project-member-item" key={member.id}>
+                                            <div className="project-member-avatar">
+                                                {member.name.charAt(0).toUpperCase()}
+                                            </div>
+                                            <div>
+                                                <strong>{member.name}</strong>
+                                                <p>{member.email}</p>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <h2 className="project-issues-heading">Project Issues</h2>
 
                         {projectIssues.length === 0 ? (
                             <p>No issues found in this project.</p>
@@ -171,6 +218,8 @@ function Dashboard() {
                     />
                 ) : activePage === 'issues' ? (
                     <Issues issues={issues} projects={projects}/>
+                ) : activePage === 'users' && user?.role === 'admin' ? (
+                    <UserManagement currentUser={user}/>
                 ) : (
 
                     <>

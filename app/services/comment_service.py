@@ -1,4 +1,3 @@
-
 from sqlalchemy.orm import Session
 
 from app.models import Comment, Issue, ProjectMember, User
@@ -66,6 +65,12 @@ def update_comment(db: Session, comment_id: int, data: CommentCreate, current_us
 
     if comment.user_id != current_user.id:
         raise AppException("You can only edit your own comments", "COMMENT_UPDATE_FORBIDDEN", 403)
+    if comment.issue.status == "closed":
+        raise AppException(
+            "Cannot edit comments on a closed issue",
+            "ISSUE_CLOSED",
+            400
+        )
 
     if not data.content.strip():
         raise AppException("Comment cannot be blank", "COMMENT_BLANK", 422)

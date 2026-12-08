@@ -1,4 +1,3 @@
-
 from sqlalchemy.orm import Session
 
 from app.models import Project, ProjectMember, User, Issue
@@ -116,8 +115,8 @@ def get_project_details(db: Session, project_id: int, current_user: User):
         raise AppException("Project not found", "PROJECT_NOT_FOUND", 404)
 
     if current_user.role != "admin" and not db.query(ProjectMember).filter(
-        ProjectMember.project_id == project_id,
-        ProjectMember.user_id == current_user.id
+            ProjectMember.project_id == project_id,
+            ProjectMember.user_id == current_user.id
     ).first():
         raise AppException("You are not a member of this project", "NOT_PROJECT_MEMBER", 403)
 
@@ -143,8 +142,8 @@ def delete_project(db: Session, project_id: int, current_user: User):
     if not project:
         raise AppException("Project not found", "PROJECT_NOT_FOUND", 404)
 
-    check_project_admin(project_id, db, current_user)
-
+    if current_user.role != "admin":
+        raise AppException("Only admins can delete projects", "ADMIN_REQUIRED", 403)
     if db.query(Issue).filter(Issue.project_id == project_id).first():
         raise AppException("Cannot delete a project that contains issues", "PROJECT_HAS_ISSUES", 409)
 

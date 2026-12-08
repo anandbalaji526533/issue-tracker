@@ -270,3 +270,28 @@ def reopen_issue(db: Session, issue_id: int, current_user: User):
     db.refresh(issue)
 
     return {"message": "Issue reopened successfully", "status": issue.status}
+
+def delete_issue(db: Session, issue_id: int, current_user: User):
+    issue = db.query(Issue).filter(Issue.id == issue_id).first()
+
+    if not issue:
+        raise AppException("Issue not found", "ISSUE_NOT_FOUND", 404)
+
+    if current_user.role != "admin" and issue.created_by_id != current_user.id:
+        raise AppException(
+            "Only admins or the issue creator can delete this issue",
+            "ISSUE_DELETE_FORBIDDEN",
+            403
+        )
+
+    if issue.status != "closed":
+        raise AppException(
+            "Only closed issues can be deleted",
+            "ISSUE_NOT_CLOSED",
+            400
+        )
+
+    db.delete(issue)
+    db.commit()
+
+    return {"message": "Issue deleted successfully"}

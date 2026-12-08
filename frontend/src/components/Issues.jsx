@@ -20,6 +20,7 @@ function Issues({issues, projects}) {
     const [formError, setFormError] = useState('')
     const [formLoading, setFormLoading] = useState(false)
     const [createdIssues, setCreatedIssues] = useState([])
+    const [deletedIssueIds, setDeletedIssueIds] = useState([])
     const [editingIssue, setEditingIssue] = useState(null)
     const [editingLabelsText, setEditingLabelsText] = useState('')
     const [expandedCommentsIssue, setExpandedCommentsIssue] = useState(null)
@@ -28,6 +29,7 @@ function Issues({issues, projects}) {
     const [commentsLoading, setCommentsLoading] = useState(false)
     const [commentSubmitting, setCommentSubmitting] = useState(false)
     const [currentUserId, setCurrentUserId] = useState(null)
+    const [currentUserRole, setCurrentUserRole] = useState(null)
     const [editingComment, setEditingComment] = useState(null)
     const [projectMembers, setProjectMembers] = useState({})
     const [selectedIssueId, setSelectedIssueId] = useState(null)
@@ -39,6 +41,7 @@ function Issues({issues, projects}) {
                     headers: {Authorization: `Bearer ${token}`}
                 })
                 setCurrentUserId(response.data.id)
+                setCurrentUserRole(response.data.role)
             } catch (err) {
                 console.error('Unable to load current user', err)
             }
@@ -74,9 +77,11 @@ function Issues({issues, projects}) {
         if (issues.length > 0) loadProjectMembers()
     }, [projects])
 
-    const allIssues = [...issues, ...createdIssues].map(issue =>
-        updatedIssues.find(updated => updated.id === issue.id) || issue
-    )
+    const allIssues = [...issues, ...createdIssues]
+        .filter(issue => !deletedIssueIds.includes(issue.id))
+        .map(issue =>
+            updatedIssues.find(updated => updated.id === issue.id) || issue
+        )
 
     const filteredIssues = allIssues.filter(issue => {
         const projectMatch = selectedProject === 'all' ||
@@ -219,6 +224,27 @@ function Issues({issues, projects}) {
             })
         } catch (err) {
             alert(err.response?.data?.detail || 'Unable to reopen issue')
+        }
+    }
+    const handleDeleteIssue = async (issue) => {
+        const confirmed = window.confirm(
+            `Are you sure you want to permanently delete "${issue.title}"?`
+        )
+
+        if (!confirmed) return
+
+        try {
+            const token = localStorage.getItem('access_token')
+
+            await API.delete(`/issues/${issue.id}`, {
+                headers: {Authorization: `Bearer ${token}`}
+            })
+
+            setDeletedIssueIds(previous => [...previous, issue.id])
+            setSelectedIssueId(null)
+            alert('Issue deleted successfully')
+        } catch (err) {
+            alert(err.response?.data?.detail || 'Unable to delete issue')
         }
     }
 
@@ -597,7 +623,7 @@ function Issues({issues, projects}) {
                             key={issue.id}>
                             <h3>#{issue.issue_number} - {issue.title}</h3>
                             <p>Project: {project?.name || 'Unknown Project'}</p>
-
+                            <p className="issue-id">Issue ID: {issue.id}</p>
                             {!selectedIssueId && (
                                 <button type="button" onClick={() => setSelectedIssueId(issue.id)}>
                                     View Details
@@ -667,10 +693,24 @@ function Issues({issues, projects}) {
                                     </select>
 
                                     {issue.status === 'closed' && (
-                                        <button className="reopen-issue-btn"
-                                                onClick={() => handleReopenIssue(issue.id)}>
-                                            Reopen Issue
-                                        </button>
+                                        <>
+                                            <button
+                                                className="reopen-issue-btn"
+                                                onClick={() => handleReopenIssue(issue.id)}
+                                            >
+                                                Reopen Issue
+                                            </button>
+
+                                            {(currentUserRole === 'admin' || issue.created_by_id === currentUserId) && (
+                                                <button
+                                                    type="button"
+                                                    className="delete-issue-btn"
+                                                    onClick={() => handleDeleteIssue(issue)}
+                                                >
+                                                    Delete Issue
+                                                </button>
+                                            )}
+                                        </>
                                     )}
 
                                     <button className="view-comments-btn"

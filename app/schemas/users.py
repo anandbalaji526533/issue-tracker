@@ -1,3 +1,4 @@
+from typing import Literal
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -17,6 +18,10 @@ class UserResponse(BaseModel):
         "from_attributes": True
     }
 
+
+class UserRoleUpdate(BaseModel):
+    role: Literal["admin", "member"]
+
+
 class Token(BaseModel):
     access_token: str
-    token_type: str
